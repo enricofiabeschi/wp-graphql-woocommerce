@@ -35,9 +35,10 @@ class Product_Attribute_Types {
 							return __( 'Attribute Global ID', 'graphql-for-ecommerce' );
 						},
 						'resolve'     => static function ( $attribute ) {
-							$id_parts = [ $attribute->get_name() ];
-							if ( ! empty( $attribute->_product_id ) ) {
-								$id_parts[] = $attribute->_product_id;
+							$id_parts   = [ $attribute->get_name() ];
+							$product_id = \WPGraphQL\WooCommerce\Data\Connection\Product_Attribute_Connection_Resolver::get_attribute_product_id( $attribute );
+							if ( ! empty( $product_id ) ) {
+								$id_parts[] = $product_id;
 							}
 							return Relay::toGlobalId( 'LocalProductAttribute', implode( ':', $id_parts ) );
 						},

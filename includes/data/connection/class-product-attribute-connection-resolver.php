@@ -55,6 +55,30 @@ class Product_Attribute_Connection_Resolver {
 	protected $type;
 
 	/**
+	 * Maps WC_Product_Attribute instances to the ID of the product they were resolved from.
+	 *
+	 * Used instead of a dynamic property, which is deprecated on WC_Product_Attribute as of PHP 8.2.
+	 *
+	 * @var \WeakMap<\WC_Product_Attribute,int>|null
+	 */
+	private static $attribute_product_ids;
+
+	/**
+	 * Returns the ID of the product an attribute was resolved from, if known.
+	 *
+	 * @param \WC_Product_Attribute $attribute  Product attribute.
+	 *
+	 * @return int|null
+	 */
+	public static function get_attribute_product_id( $attribute ) {
+		if ( null === self::$attribute_product_ids || ! is_object( $attribute ) ) {
+			return null;
+		}
+
+		return self::$attribute_product_ids[ $attribute ] ?? null;
+	}
+
+	/**
 	 * Product_Attribute_Connection_Resolver constructor.
 	 *
 	 * @param \WPGraphQL\WooCommerce\Model\Product|null $source   Source node.
@@ -114,9 +138,13 @@ class Product_Attribute_Connection_Resolver {
 			return $items;
 		}
 
+		if ( null === self::$attribute_product_ids ) {
+			self::$attribute_product_ids = new \WeakMap();
+		}
+
 		foreach ( $attributes as $attribute_name => $data ) {
-			$data->_product_id = $this->source->ID;
-			$items[]           = $data;
+			self::$attribute_product_ids[ $data ] = $this->source->ID;
+			$items[]                              = $data;
 		}
 
 		$attribute_type = ! empty( $this->args['where'] ) && ! empty( $this->args['where']['type'] )
