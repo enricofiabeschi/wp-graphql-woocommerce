@@ -72,23 +72,39 @@ trait WC_CPT_Loader_Common {
 					continue;
 				}
 
-				$default_order = isset( $this->args['last'] ) ? 'ASC' : 'DESC';
-				/**
-				 * Stores orderby direction
-				 *
-				 * @var string $orderby_order
-				 */
-				$orderby_order = isset( $orderby_input['order'] ) ? $orderby_input['order'] : $default_order;
+				$is_backward = ! empty( $this->args['last'] );
 
 				/**
 				 * These orderby options should not include the order parameter.
 				 */
 				$post_fields = [ 'post__in', 'post_name__in', 'post_parent__in' ];
 				if ( in_array( $orderby_field, $post_fields, true ) ) {
-					$args['orderby'][ $orderby_field ] = $orderby_order;
+					$args['orderby'][ $orderby_field ] = isset( $orderby_input['order'] )
+						? $orderby_input['order']
+						: ( $is_backward ? 'ASC' : 'DESC' );
+					continue;
+				}
 
-					// Handle non-numeric meta fields.
-				} elseif ( in_array( $orderby_field, $this->ordering_meta( false ), true ) ) {
+				/**
+				 * Stores orderby direction, as requested for forward pagination.
+				 *
+				 * @var string $orderby_order
+				 */
+				$orderby_order = isset( $orderby_input['order'] ) ? $orderby_input['order'] : 'DESC';
+
+				/**
+				 * When paginating backwards, query in the opposite direction. The cursor
+				 * WHERE clause takes its comparison operator from each field's order
+				 * (DESC => "<", ASC => ">"), and the resulting IDs are reversed again in
+				 * get_ids_from_query(). Mirrors WPGraphQL core, see
+				 * PostObjectConnectionResolver::get_query_args().
+				 */
+				if ( $is_backward ) {
+					$orderby_order = 'ASC' === $orderby_order ? 'DESC' : 'ASC';
+				}
+
+				// Handle non-numeric meta fields.
+				if ( in_array( $orderby_field, $this->ordering_meta( false ), true ) ) {
 					$args['orderby']['meta_value'] = $orderby_order; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 					$args['meta_key']              = $orderby_field;
 					// Handle numeric meta fields.

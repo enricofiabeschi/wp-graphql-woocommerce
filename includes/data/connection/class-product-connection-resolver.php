@@ -400,11 +400,20 @@ class Product_Connection_Resolver extends AbstractConnectionResolver {
 		);
 
 		if ( ! empty( $where_args['orderby'] ) ) {
-			$default_order = isset( $this->args['last'] ) ? 'ASC' : 'DESC';
 			$orderby_input = current( $where_args['orderby'] );
 
 			$orderby = $orderby_input['field'];
-			$order   = ! empty( $orderby_input['order'] ) ? $orderby_input['order'] : $default_order;
+			$order   = ! empty( $orderby_input['order'] ) ? $orderby_input['order'] : 'DESC';
+
+			/**
+			 * When paginating backwards, query in the opposite direction, since the cursor
+			 * comparison follows the order and the IDs are reversed in get_ids_from_query().
+			 * Mirrors WPGraphQL core, see PostObjectConnectionResolver::get_query_args().
+			 */
+			if ( ! empty( $this->args['last'] ) ) {
+				$order = 'ASC' === $order ? 'DESC' : 'ASC';
+			}
+
 			// Set the order to DESC if orderby is popularity.
 			if ( 'popularity' === $orderby || 'rating' === $orderby ) {
 				$order = 'DESC';

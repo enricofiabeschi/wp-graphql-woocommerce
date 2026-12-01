@@ -138,21 +138,50 @@ class DB_Hooks {
 			$clauses['where'] .= $before_cursor->get_where();
 		}
 
-		// If the cursor "graphql_cursor_compare" arg is not in the query,
-		// default to using ID DESC as the stabilizer.
 		$orderby = ! empty( $clauses['orderby'] ) && is_string( $clauses['orderby'] )
 			? $clauses['orderby'] . ','
 			: '';
 
-		if ( ! isset( $args['graphql_cursor_compare'] ) ) {
-			$clauses['orderby'] = "{$orderby} {$tables['orders']}.id DESC ";
-		} else {
-			// Check the cursor compare order.
-			$order = '>' === $args['graphql_cursor_compare'] ? 'ASC' : 'DESC';
-
-			$clauses['orderby'] = "{$orderby} {$tables['orders']}.id {$order} ";
+		// Use the same direction for the ID stabilizer as the cursor's ID comparison
+		// in COT_Cursor::get_where(), so ties on the orderby fields are ordered the
+		// same way the cursor pages through them.
+		$order = $this->get_id_stabilizer_order( $args );
+		if ( null === $order ) {
+			// If the cursor "graphql_cursor_compare" arg is not in the query,
+			// default to using ID DESC as the stabilizer.
+			$order = isset( $args['graphql_cursor_compare'] ) && '>' === $args['graphql_cursor_compare'] ? 'ASC' : 'DESC';
 		}
 
+		$clauses['orderby'] = "{$orderby} {$tables['orders']}.id {$order} ";
+
 		return $clauses;
+	}
+
+	/**
+	 * Returns the ID stabilizer direction implied by the query's orderby, matching the
+	 * $order that COT_Cursor::get_where() passes to the ID cursor field.
+	 *
+	 * @param array $args Query args.
+	 *
+	 * @return string|null "ASC", "DESC", or null when the orderby has no explicit direction.
+	 */
+	private function get_id_stabilizer_order( $args ) {
+		$orderby = $args['orderby'] ?? null;
+
+		if ( ! empty( $orderby ) && is_array( $orderby ) ) {
+			$order = end( $orderby );
+		} elseif ( ! empty( $orderby ) && is_string( $orderby ) ) {
+			$order = $args['order'] ?? null;
+		} else {
+			return null;
+		}
+
+		if ( ! is_string( $order ) ) {
+			return null;
+		}
+
+		$order = strtoupper( $order );
+
+		return in_array( $order, [ 'ASC', 'DESC' ], true ) ? $order : null;
 	}
 }
